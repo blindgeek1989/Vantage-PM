@@ -830,6 +830,18 @@ tr:hover td{background:var(--surface2)}
   </div>
 </div>
 
+<!-- Delete all data confirmation modal -->
+<div id="delete-data-modal" class="overlay" hidden aria-modal="true" role="alertdialog" tabindex="-1" aria-labelledby="del-data-title" aria-describedby="del-data-desc">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-hd"><h2 class="modal-title" tabindex="-1" id="del-data-title">Delete All Local Data</h2><button class="modal-close" onclick="closeModal('delete-data-modal')" aria-label="Close">✕</button></div>
+    <p id="del-data-desc" style="font-size:.88rem;margin-bottom:20px">This will permanently delete all tasks, projects, team members, and time logs from this device. <strong>This cannot be undone.</strong> Data stored on Google Drive is not affected.</p>
+    <div class="modal-ft">
+      <button type="button" class="btn btn-secondary" onclick="closeModal('delete-data-modal')">Cancel</button>
+      <button type="button" class="btn btn-danger" onclick="deleteAllData()">Yes, Delete Everything</button>
+    </div>
+  </div>
+</div>
+
 <!-- Feedback modal -->
 <div id="feedback-modal" class="overlay" hidden aria-modal="true" role="dialog" tabindex="-1" aria-labelledby="fb-title">
   <div class="modal" style="max-width:560px">

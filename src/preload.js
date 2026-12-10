@@ -13,6 +13,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   localLoad:         ()  => ipcRenderer.invoke('local-load'),
   localSave:         (d) => ipcRenderer.invoke('local-save', d),
   submitFeedback:    (d) => ipcRenderer.invoke('submit-feedback', d),
+  deleteAllData:     ()  => ipcRenderer.invoke('delete-all-data'),
+  openExternalUrl:   (u) => ipcRenderer.invoke('open-external-url', u),
   sendReminder:      (d) => ipcRenderer.send('send-reminder', d),
   onInitSettings:    (cb) => ipcRenderer.on('init-settings',    (_,d)=>cb(d)),
   onSystemTheme:     (cb) => ipcRenderer.on('system-theme',     (_,d)=>cb(d)),

@@ -90,6 +90,16 @@ function createWindow() {
     },
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (e, navUrl) => {
+    if (!navUrl.startsWith('file://')) {
+      e.preventDefault();
+      if (/^https?:\/\//i.test(navUrl)) shell.openExternal(navUrl);
+    }
+  });
   win.once('ready-to-show', () => {
     win.show();
     win.webContents.send('init-settings', getSettings());
@@ -198,12 +208,17 @@ function getSettings() {
     focusModeUser:      store.get('focusModeUser')        || '',
     appMode:            store.get('appMode')              || '',
     agingThresholdDays: store.get('agingThresholdDays')   || 5,
+    userDataPath:        app.getPath('userData'),
   };
 }
 
 ipcMain.handle('get-settings',    ()         => getSettings());
 ipcMain.handle('save-settings',   (e,updates)=> { Object.entries(updates).forEach(([k,v])=>{ if(ALLOWED_SETTINGS_KEYS.has(k)) store.set(k,v); }); buildMenu(); return getSettings(); });
 ipcMain.handle('reset-shortcuts', ()         => { store.set('shortcuts',DEFAULT_SHORTCUTS); buildMenu(); return DEFAULT_SHORTCUTS; });
+ipcMain.handle('open-external-url', (_, url) => {
+  if (/^https?:\/\//i.test(url)) { shell.openExternal(url); return { success: true }; }
+  return { error: 'Only HTTPS URLs are permitted.' };
+});
 
 // Feedback → GitHub Issues
 const FEEDBACK_GITHUB_TOKEN = process.env.GITHUB_FEEDBACK_TOKEN || '';
@@ -287,7 +302,13 @@ ipcMain.handle('google-sign-in', () => new Promise((resolve) => {
     } catch(err) { resolve({ error:err.message }); }
   });
   server.listen(42813);
-  server.on('error', e => resolve({ error:e.message }));
+  server.on('error', e => {
+    if (e.code === 'EADDRINUSE') {
+      resolve({ error: 'Port 42813 is already in use. Close any other apps using that port and try again.' });
+    } else {
+      resolve({ error: e.message });
+    }
+  });
   shell.openExternal(authUrl);
 }));
 
@@ -359,6 +380,13 @@ ipcMain.handle('local-save', async (e, payload) => {
       ? JSON.stringify({ _enc: safeStorage.encryptString(JSON.stringify(payload)).toString('base64') })
       : JSON.stringify(payload, null, 2);
     fs.writeFileSync(filePath, content, 'utf8');
+    return { success: true };
+  } catch(e) { return { error: e.message }; }
+});
+ipcMain.handle('delete-all-data', async () => {
+  const filePath = path.join(app.getPath('userData'), 'vantagepm-data.json');
+  try {
+    if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
     return { success: true };
   } catch(e) { return { error: e.message }; }
 });
