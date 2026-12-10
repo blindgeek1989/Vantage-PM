@@ -368,7 +368,7 @@ tr:hover td{background:var(--surface2)}
 .task-section{border-top:1px solid var(--border);margin-top:14px;padding-top:0;}
 .task-section>summary{padding:11px 0;font-size:.88rem;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:8px;color:var(--accent);list-style:none;user-select:none;}
 .task-section>summary::-webkit-details-marker{display:none;}
-.task-section>summary::before{content:'▶';font-size:.65rem;transition:transform .2s;display:inline-block;flex-shrink:0;}
+.task-section>summary::before{content:'▶' / '';font-size:.65rem;transition:transform .2s;display:inline-block;flex-shrink:0;}
 .task-section[open]>summary::before{transform:rotate(90deg);}
 .task-section>summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px;}
 .task-section-body{padding:10px 0 4px;}
@@ -513,7 +513,7 @@ tr:hover td{background:var(--surface2)}
         </div>
         <div class="form-group"><label class="form-label" for="tl-note">Note</label><input class="form-input" id="tl-note" type="text" placeholder="What did you work on?"/></div>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px">
-          <button class="btn btn-success btn-sm" id="timer-start-btn" onclick="startTimerFromTask()" aria-label="Start live timer for this task">▶ Start Timer</button>
+          <button class="btn btn-success btn-sm" id="timer-start-btn" onclick="startTimerFromTask()" aria-label="Start live timer for this task"><span aria-hidden="true">▶</span> Start Timer</button>
           <span style="font-size:.8rem;color:var(--muted)">Timer rounds to nearest 15 min and auto-logs when stopped.</span>
         </div>
         <button class="btn btn-primary btn-sm" onclick="addTimeLog()">Log Time Manually</button>
