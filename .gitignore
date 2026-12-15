@@ -2,3 +2,7 @@ node_modules/
 dist/
 *.exe
 *.blockmap
+
+# iOS build output
+ios/build/
+ios/**/xcuserdata/
