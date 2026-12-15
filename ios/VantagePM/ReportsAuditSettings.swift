@@ -205,6 +205,7 @@ struct AuditDetail: View {
 
 struct SettingsView: View {
     @Environment(AppStore.self) private var store
+    @Environment(CloudSync.self) private var cloud
     @AppStorage("theme") private var theme = "system"
     @AppStorage("appMode") private var appMode = "a11y"
     @AppStorage("userName") private var userName = ""
@@ -228,6 +229,21 @@ struct SettingsView: View {
                     }
                     Toggle("Confirm before deleting", isOn: $confirmOnDelete)
                     Stepper("Flag tasks as aging after \(agingDays) days", value: $agingDays, in: 1...60)
+                }
+                Section {
+                    NavigationLink {
+                        AccountView()
+                    } label: {
+                        LabeledContent {
+                            Text(cloud.isSignedIn ? (cloud.session?.email ?? "Signed in") : "Off")
+                        } label: {
+                            Label("Account and Sync", systemImage: "icloud")
+                        }
+                    }
+                } header: {
+                    Text("Cloud Sync")
+                } footer: {
+                    Text("Sign in with your VantagePM account to keep this device in sync with VantagePM on the web.")
                 }
                 Section {
                     Picker("Theme", selection: $theme) {
@@ -265,7 +281,9 @@ struct SettingsView: View {
                 } header: {
                     Text("Data")
                 } footer: {
-                    Text("Data is stored only on this device, encrypted while the device is locked. Exports use the same format as VantagePM for Windows and Mac, so you can move data between them.")
+                    Text(cloud.isSignedIn
+                         ? "Data is stored on this device, encrypted while it is locked, and synced to your VantagePM account. Exports use the same format as VantagePM for Windows and Mac."
+                         : "Data is stored only on this device, encrypted while the device is locked. Exports use the same format as VantagePM for Windows and Mac, so you can move data between them.")
                 }
                 Section {
                     Button("Load Sample Data") { confirmSample = true }
@@ -291,10 +309,132 @@ struct SettingsView: View {
             }
             .confirmationDialog("Delete all data?", isPresented: $confirmDeleteAll, titleVisibility: .visible) {
                 Button("Delete All Data", role: .destructive) { store.deleteAllData(); announce("All data deleted.") }
-            } message: { Text("Removes every task, project, member and audit result on this device.") }
+            } message: {
+                Text(cloud.isSignedIn
+                     ? "Removes every task, project, member and audit result on this device and in your cloud account."
+                     : "Removes every task, project, member and audit result on this device.")
+            }
             .confirmationDialog("Replace your data with sample data?", isPresented: $confirmSample, titleVisibility: .visible) {
                 Button("Load Sample Data", role: .destructive) { store.resetToSampleData(); announce("Sample data loaded.") }
             }
+        }
+    }
+}
+
+
+// MARK: - Account
+
+struct AccountView: View {
+    @Environment(CloudSync.self) private var cloud
+    @State private var email = ""
+    @State private var password = ""
+    @State private var creating = false
+    @State private var confirmSignOut = false
+    @FocusState private var focus: Field?
+    enum Field { case email, password }
+
+    var body: some View {
+        @Bindable var cloud = cloud
+        Form {
+            if !cloud.isConfigured {
+                Section {
+                    Text("Cloud sync isn't set up for this copy of VantagePM yet.")
+                    Text("To turn it on, create a Supabase project, run worker/supabase-setup.sql in its SQL editor, and add the project URL and anon key to ios/VantagePM/CloudSync.swift and docs/supabase.js.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            } else if let s = cloud.session {
+                Section("Signed In") {
+                    LabeledContent("Account", value: s.email)
+                    LabeledContent("Last synced") {
+                        if let d = cloud.lastSynced {
+                            Text(d, style: .relative) + Text(" ago")
+                        } else {
+                            Text("Not yet")
+                        }
+                    }
+                    Button {
+                        Task { await cloud.syncNow() }
+                    } label: {
+                        HStack {
+                            Label("Sync Now", systemImage: "arrow.triangle.2.circlepath")
+                            if cloud.isBusy { Spacer(); ProgressView().accessibilityLabel("Syncing") }
+                        }
+                    }
+                    .disabled(cloud.isBusy)
+                }
+                Section {
+                    Button("Sign Out", role: .destructive) { confirmSignOut = true }
+                } footer: {
+                    Text("Signing out keeps your data on this device. Changes sync automatically a few seconds after you make them, and when you open the app.")
+                }
+            } else {
+                Section {
+                    TextField("Email", text: $email)
+                        .textContentType(.username)
+                        .keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .focused($focus, equals: .email)
+                        .submitLabel(.next)
+                        .onSubmit { focus = .password }
+                    SecureField(creating ? "Password (at least 8 characters)" : "Password", text: $password)
+                        .textContentType(creating ? .newPassword : .password)
+                        .focused($focus, equals: .password)
+                        .submitLabel(.go)
+                        .onSubmit(submit)
+                } header: {
+                    Text(creating ? "Create Account" : "Sign In")
+                } footer: {
+                    Text("Use the same account you use for VantagePM on the web.")
+                }
+                Section {
+                    Button(action: submit) {
+                        HStack {
+                            Text(creating ? "Create Account" : "Sign In")
+                            if cloud.isBusy { Spacer(); ProgressView().accessibilityLabel("Working") }
+                        }
+                    }
+                    .disabled(cloud.isBusy || email.isEmpty || password.isEmpty)
+                    Button(creating ? "I already have an account" : "Create a new account") {
+                        creating.toggle()
+                        cloud.lastError = nil
+                    }
+                }
+            }
+            if let err = cloud.lastError {
+                Section {
+                    Label(err, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.red)
+                }
+            }
+        }
+        .navigationTitle("Account and Sync")
+        .confirmationDialog("Sign out?", isPresented: $confirmSignOut, titleVisibility: .visible) {
+            Button("Sign Out", role: .destructive) { Task { await cloud.signOut() } }
+        } message: {
+            Text("Your data stays on this device but stops syncing.")
+        }
+        .confirmationDialog(
+            "Your account already has data",
+            isPresented: Binding(get: { cloud.pendingChoice != nil }, set: { _ in }),
+            titleVisibility: .visible
+        ) {
+            Button("Use Cloud Data") { Task { await cloud.resolveChoice(useCloud: true) } }
+            Button("Upload This Device's Data", role: .destructive) { Task { await cloud.resolveChoice(useCloud: false) } }
+        } message: {
+            Text("This device and your cloud account both have projects and tasks. Using cloud data replaces what is on this device. Uploading replaces what is in your account.")
+        }
+    }
+
+    private func submit() {
+        let e = email.trimmingCharacters(in: .whitespaces)
+        guard !e.isEmpty, !password.isEmpty else { announce("Enter your email and password."); return }
+        if creating && password.count < 8 { cloud.lastError = "Password must be at least 8 characters."; announce(cloud.lastError!); return }
+        Task {
+            if creating { await cloud.signUp(email: e, password: password) }
+            else { await cloud.signIn(email: e, password: password) }
+            if cloud.isSignedIn { password = "" }
         }
     }
 }

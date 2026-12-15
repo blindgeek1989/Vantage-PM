@@ -26,6 +26,16 @@ final class AppStore {
     }()
     private var saveTask: Task<Void, Never>?
 
+    /// Called whenever the person changes data on this device (cloud sync listens).
+    var onLocalChange: (() -> Void)?
+
+    /// True while the data is still the untouched sample set, so signing in
+    /// can replace it with cloud data without asking.
+    var isUntouchedSampleData: Bool {
+        get { UserDefaults.standard.bool(forKey: "dataIsUntouchedSample") }
+        set { UserDefaults.standard.set(newValue, forKey: "dataIsUntouchedSample") }
+    }
+
     init(preview: Bool = false) {
         if preview { seedSampleData(); return }
         load()
@@ -39,11 +49,14 @@ final class AppStore {
             data = decoded
         } else {
             seedSampleData()
+            isUntouchedSampleData = true
             saveNow()
         }
     }
 
     func scheduleSave() {
+        isUntouchedSampleData = false
+        onLocalChange?()
         saveTask?.cancel()
         saveTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(500))
@@ -60,6 +73,14 @@ final class AppStore {
         } catch {
             print("Save failed: \(error)")
         }
+    }
+
+    /// Replaces local data with the copy from the cloud (does not echo it back).
+    func applyRemote(_ remote: AppData) {
+        data = remote
+        isUntouchedSampleData = false
+        if let id = timerTaskId, task(id) == nil { timerTaskId = nil; timerStart = nil }
+        saveNow()
     }
 
     func exportJSON() -> Data {
@@ -86,6 +107,7 @@ final class AppStore {
         snapshot("Load sample data")
         seedSampleData()
         scheduleSave()
+        isUntouchedSampleData = true
     }
 
     // MARK: Undo

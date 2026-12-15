@@ -222,8 +222,45 @@ struct AuditResult: Codable, Hashable {
     }
 }
 
-/// The whole data file. Matches the desktop app's local save format.
-struct AppData: Codable {
+/// Any JSON value. Used to carry fields this app doesn't use yet (templates,
+/// filter presets, persona, ...) so syncing never erases what the web app saved.
+enum JSONValue: Codable, Hashable {
+    case string(String), number(Double), bool(Bool), null
+    case array([JSONValue]), object([String: JSONValue])
+
+    init(from d: Decoder) throws {
+        let c = try d.singleValueContainer()
+        if c.decodeNil() { self = .null }
+        else if let b = try? c.decode(Bool.self) { self = .bool(b) }
+        else if let n = try? c.decode(Double.self) { self = .number(n) }
+        else if let s = try? c.decode(String.self) { self = .string(s) }
+        else if let a = try? c.decode([JSONValue].self) { self = .array(a) }
+        else { self = .object(try c.decode([String: JSONValue].self)) }
+    }
+
+    func encode(to e: Encoder) throws {
+        var c = e.singleValueContainer()
+        switch self {
+        case .string(let s): try c.encode(s)
+        case .number(let n): try c.encode(n)
+        case .bool(let b): try c.encode(b)
+        case .null: try c.encodeNil()
+        case .array(let a): try c.encode(a)
+        case .object(let o): try c.encode(o)
+        }
+    }
+}
+
+struct AnyKey: CodingKey {
+    var stringValue: String
+    var intValue: Int? { nil }
+    init(_ s: String) { stringValue = s }
+    init?(stringValue: String) { self.stringValue = stringValue }
+    init?(intValue: Int) { nil }
+}
+
+/// The whole data file. Matches the desktop/web app's save format.
+struct AppData: Codable, Equatable {
     var tasks: [PMTask] = []
     var members: [Member] = []
     var projects: [Project] = []
@@ -233,20 +270,47 @@ struct AppData: Codable {
     var customStatuses: [TaskStatus] = []
     var projectNotes: [String: [Note]] = [:]
     var appMode: String?
+    /// Fields from other versions of VantagePM that this app passes through untouched.
+    var extras: [String: JSONValue] = [:]
+
+    private static let known: Set<String> = [
+        "tasks", "members", "projects", "milestones", "activityLog",
+        "auditResults", "customStatuses", "projectNotes", "appMode",
+    ]
 
     init() {}
 
+    var isEmpty: Bool { tasks.isEmpty && projects.isEmpty && members.isEmpty && milestones.isEmpty }
+
     init(from d: Decoder) throws {
-        let c = try d.container(keyedBy: CodingKeys.self)
-        tasks = (try? c.decodeIfPresent([PMTask].self, forKey: .tasks)) ?? []
-        members = (try? c.decodeIfPresent([Member].self, forKey: .members)) ?? []
-        projects = (try? c.decodeIfPresent([Project].self, forKey: .projects)) ?? []
-        milestones = (try? c.decodeIfPresent([Milestone].self, forKey: .milestones)) ?? []
-        activityLog = (try? c.decodeIfPresent([ActivityEntry].self, forKey: .activityLog)) ?? []
-        auditResults = (try? c.decodeIfPresent([String: AuditResult].self, forKey: .auditResults)) ?? [:]
-        customStatuses = (try? c.decodeIfPresent([TaskStatus].self, forKey: .customStatuses)) ?? []
-        projectNotes = (try? c.decodeIfPresent([String: [Note]].self, forKey: .projectNotes)) ?? [:]
-        appMode = try? c.decodeIfPresent(String.self, forKey: .appMode)
+        let c = try d.container(keyedBy: AnyKey.self)
+        func get<T: Decodable>(_ k: String, _ t: T.Type) -> T? { try? c.decodeIfPresent(t, forKey: AnyKey(k)) }
+        tasks = get("tasks", [PMTask].self) ?? []
+        members = get("members", [Member].self) ?? []
+        projects = get("projects", [Project].self) ?? []
+        milestones = get("milestones", [Milestone].self) ?? []
+        activityLog = get("activityLog", [ActivityEntry].self) ?? []
+        auditResults = get("auditResults", [String: AuditResult].self) ?? [:]
+        customStatuses = get("customStatuses", [TaskStatus].self) ?? []
+        projectNotes = get("projectNotes", [String: [Note]].self) ?? [:]
+        appMode = get("appMode", String.self)
+        for key in c.allKeys where !Self.known.contains(key.stringValue) {
+            if let v = try? c.decode(JSONValue.self, forKey: key) { extras[key.stringValue] = v }
+        }
+    }
+
+    func encode(to e: Encoder) throws {
+        var c = e.container(keyedBy: AnyKey.self)
+        for (k, v) in extras where !Self.known.contains(k) { try c.encode(v, forKey: AnyKey(k)) }
+        try c.encode(tasks, forKey: AnyKey("tasks"))
+        try c.encode(members, forKey: AnyKey("members"))
+        try c.encode(projects, forKey: AnyKey("projects"))
+        try c.encode(milestones, forKey: AnyKey("milestones"))
+        try c.encode(activityLog, forKey: AnyKey("activityLog"))
+        try c.encode(auditResults, forKey: AnyKey("auditResults"))
+        try c.encode(customStatuses, forKey: AnyKey("customStatuses"))
+        try c.encode(projectNotes, forKey: AnyKey("projectNotes"))
+        try c.encodeIfPresent(appMode, forKey: AnyKey("appMode"))
     }
 }
 

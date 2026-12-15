@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct VantagePMApp: App {
     @State private var store = AppStore()
+    @State private var cloud = CloudSync()
     @AppStorage("theme") private var theme = "system"
     @Environment(\.scenePhase) private var scenePhase
 
@@ -10,9 +11,15 @@ struct VantagePMApp: App {
         WindowGroup {
             RootView()
                 .environment(store)
+                .environment(cloud)
+                .task {
+                    cloud.attach(store)
+                    await cloud.refresh()
+                }
                 .preferredColorScheme(theme == "dark" ? .dark : theme == "light" ? .light : nil)
                 .onChange(of: scenePhase) { _, phase in
                     if phase != .active { store.saveNow() }
+                    if phase == .active { Task { await cloud.refresh() } }
                 }
         }
     }
