@@ -403,6 +403,7 @@ tr:hover td{background:var(--surface2)}
       <h1 class="page-title" id="page-title">Dashboard</h1>
       <div class="topbar-right" id="topbar-actions">
         <div id="contextual-actions" style="display:contents"></div>
+        <button class="btn btn-secondary btn-sm" onclick="showShortcutsModal()" aria-label="Keyboard shortcuts reference (press ? anytime)" aria-haspopup="dialog"><span aria-hidden="true">?</span> Shortcuts</button>
         <button class="btn btn-secondary btn-sm" onclick="toggleGlobalSearch()" aria-label="Open global search" aria-expanded="false" id="search-toggle-btn"><span aria-hidden="true">🔍</span> Search</button>
         <button class="btn btn-secondary btn-sm" id="focus-btn" onclick="toggleFocusMode()" aria-pressed="false" aria-label="Toggle focus mode"><span aria-hidden="true">🎯</span> Focus</button>
         <div class="row-menu-wrap" style="flex-shrink:0">
@@ -549,6 +550,7 @@ tr:hover td{background:var(--surface2)}
     <div class="modal-ft">
       <button class="btn btn-secondary btn-sm" onclick="saveAsTemplate()" aria-label="Save this task as a reusable template">💾 Save as Template</button>
       <button class="btn btn-secondary" onclick="closeModal('task-modal')">Cancel</button>
+      <button class="btn btn-success btn-sm" id="task-wrapup-btn" onclick="wrapUpTask()" hidden aria-label="Stop timer, mark task done, and save"><span aria-hidden="true">✔</span> Wrap Up</button>
       <button class="btn btn-primary" onclick="saveTask()">Save Task</button>
     </div>
   </div>

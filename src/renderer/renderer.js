@@ -36,7 +36,7 @@ const DEFAULT_SETTINGS = {
     globalSearch:'Alt+Slash',quickShortcuts:'Alt+K',quickCapture:'Alt+Q',sessionSummary:'Alt+Y',
   },
   notifications:true,autoSync:true,confirmOnDelete:true,dateFormat:'MM/DD/YYYY',
-  googleConnected:false,googleEmail:null,platform:'win32',appVersion:'10.0.1',agingThresholdDays:5,
+  googleConnected:false,googleEmail:null,platform:'win32',appVersion:'10.1.0',agingThresholdDays:5,
 };
 
 let settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
@@ -189,7 +189,7 @@ function exportCSV(){const headers=['ID','Name','Project','Assignee','Priority',
 function toggleGlobalSearch(){globalSearchOpen=!globalSearchOpen;const bar=document.getElementById('search-bar');const btn=document.getElementById('search-toggle-btn');bar.hidden=!globalSearchOpen;btn.setAttribute('aria-expanded',String(globalSearchOpen));if(globalSearchOpen){requestAnimationFrame(()=>document.getElementById('global-search')?.focus());announce('Global search opened.');}else{document.getElementById('global-search').value='';document.getElementById('search-results').classList.add('hidden');announce('Search closed.');}}
 function runGlobalSearch(query){const res=document.getElementById('search-results');if(!query||query.length<2){res.classList.add('hidden');return;}const q=query.toLowerCase();const results=[];tasks.filter(t=>t.name.toLowerCase().includes(q)||(t.desc||'').toLowerCase().includes(q)||(t.comments||[]).some(c=>c.text.toLowerCase().includes(q))).slice(0,5).forEach(t=>results.push({type:'Task',name:t.name,meta:t.assignee+' · '+statusName(t.status),action:()=>{toggleGlobalSearch();nav('tasks');setTimeout(()=>openEditTask(t.id),200);}}));projects.filter(p=>p.name.toLowerCase().includes(q)||(p.desc||'').toLowerCase().includes(q)).slice(0,3).forEach(p=>results.push({type:'Project',name:p.name,meta:p.desc||'',action:()=>{toggleGlobalSearch();nav('projects');}}));members.filter(m=>m.name.toLowerCase().includes(q)||m.role.toLowerCase().includes(q)||(m.dept||'').toLowerCase().includes(q)||(m.email||'').toLowerCase().includes(q)).slice(0,3).forEach(m=>results.push({type:'Team',name:m.name,meta:m.role+(m.dept?` · ${m.dept}`:''),action:()=>{toggleGlobalSearch();nav('team');}}));Object.entries(projectNotes).forEach(([pid,notes])=>{const proj=projects.find(p=>String(p.id)===pid);if(!proj)return;(notes||[]).filter(n=>(n.text||'').toLowerCase().includes(q)).slice(0,2).forEach(n=>results.push({type:'Note',name:n.text.slice(0,60),meta:proj.name,action:()=>{toggleGlobalSearch();openNotes(proj.id,proj.name);}}));});activityLog.filter(a=>a.text.toLowerCase().includes(q)).slice(0,2).forEach(a=>results.push({type:'Activity',name:a.text.slice(0,60),meta:new Date(a.timestamp).toLocaleDateString(),action:()=>{toggleGlobalSearch();nav('activity');}}));if(!results.length){res.innerHTML=`<div style="padding:16px;text-align:center;color:var(--muted)">No results for "${esc(query)}"</div>`;res.classList.remove('hidden');announce('No results.');return;}res.innerHTML=results.map((r,i)=>`<div class="search-result-item" role="option" tabindex="0" onclick="(${r.action.toString()})()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();(${r.action.toString()})();}" aria-label="${esc(r.type)}: ${esc(r.name)}. ${esc(r.meta)}"><span class="search-result-type">${esc(r.type)}</span><span class="search-result-name">${esc(r.name)}</span><span class="search-result-meta">${esc(r.meta)}</span></div>`).join('');res.classList.remove('hidden');announce(`${results.length} result${results.length!==1?'s':''} found.`);}
 
-function handleKey(e){const tag=document.activeElement?.tagName;const isTyping=['INPUT','TEXTAREA','SELECT'].includes(tag)||document.activeElement?.isContentEditable;if(isTyping&&e.key!=='Escape')return;const sc=settings.shortcuts;const combo=buildCombo(e);const map={[sc.newTask]:()=>{if(!modalStack.length)openAddTask();},[sc.goToDashboard]:()=>navWithCheck('dashboard'),[sc.goToTasks]:()=>navWithCheck('tasks'),[sc.goToCalendar]:()=>navWithCheck('calendar'),[sc.goToTeam]:()=>navWithCheck('team'),[sc.goToReports]:()=>navWithCheck('reports'),[sc.goToSettings]:()=>navWithCheck('settings'),[sc.syncDrive]:()=>syncDrive(),[sc.toggleTheme]:()=>toggleTheme(),[sc.focusNav]:()=>document.getElementById('main-nav')?.querySelector('button')?.focus(),[sc.focusMain]:()=>document.getElementById('main-content')?.focus(),[sc.searchTasks]:()=>{navWithCheck('tasks');setTimeout(()=>document.getElementById('search-input')?.focus(),120);},[sc.closeModal]:()=>closeTopModal(),[sc.dailyBriefing]:()=>dailyBriefing(),[sc.focusMode]:()=>toggleFocusMode(),[sc.exportCSV]:()=>exportCSV(),[sc.globalSearch]:()=>toggleGlobalSearch(),[sc.quickShortcuts]:()=>showShortcutsModal()};if(map[combo]){e.preventDefault();map[combo]();return;}if(globalSearchOpen&&e.key==='ArrowDown'){e.preventDefault();document.querySelector('#search-results .search-result-item')?.focus();return;}if(e.altKey&&!e.ctrlKey&&!e.shiftKey&&e.key>='1'&&e.key<='9'){const idx=parseInt(e.key)-1;if(idx<filterPresets.length){e.preventDefault();loadFilterPreset(idx);}}}
+function handleKey(e){const tag=document.activeElement?.tagName;const isTyping=['INPUT','TEXTAREA','SELECT'].includes(tag)||document.activeElement?.isContentEditable;if(isTyping&&e.key!=='Escape')return;const sc=settings.shortcuts;const combo=buildCombo(e);const map={[sc.newTask]:()=>{if(!modalStack.length)openAddTask();},[sc.goToDashboard]:()=>navWithCheck('dashboard'),[sc.goToTasks]:()=>navWithCheck('tasks'),[sc.goToCalendar]:()=>navWithCheck('calendar'),[sc.goToTeam]:()=>navWithCheck('team'),[sc.goToReports]:()=>navWithCheck('reports'),[sc.goToSettings]:()=>navWithCheck('settings'),[sc.syncDrive]:()=>syncDrive(),[sc.toggleTheme]:()=>toggleTheme(),[sc.focusNav]:()=>document.getElementById('main-nav')?.querySelector('button')?.focus(),[sc.focusMain]:()=>document.getElementById('main-content')?.focus(),[sc.searchTasks]:()=>{navWithCheck('tasks');setTimeout(()=>document.getElementById('search-input')?.focus(),120);},[sc.closeModal]:()=>closeTopModal(),[sc.dailyBriefing]:()=>dailyBriefing(),[sc.focusMode]:()=>toggleFocusMode(),[sc.exportCSV]:()=>exportCSV(),[sc.globalSearch]:()=>toggleGlobalSearch(),[sc.quickShortcuts]:()=>showShortcutsModal()};if(map[combo]){e.preventDefault();map[combo]();return;}if(globalSearchOpen&&e.key==='ArrowDown'){e.preventDefault();document.querySelector('#search-results .search-result-item')?.focus();return;}if(e.key==='?'&&!e.ctrlKey&&!e.altKey){e.preventDefault();showShortcutsModal();return;}if(e.altKey&&!e.ctrlKey&&!e.shiftKey&&e.key>='1'&&e.key<='9'){const idx=parseInt(e.key)-1;if(idx<filterPresets.length){e.preventDefault();loadFilterPreset(idx);}}}
 function buildCombo(e){const parts=[];if(e.ctrlKey)parts.push('Ctrl');if(e.altKey)parts.push('Alt');if(e.shiftKey)parts.push('Shift');if(e.metaKey)parts.push('Meta');const key=e.key===','?'Comma':e.key==='/'?'Slash':e.key;if(!['Control','Alt','Shift','Meta'].includes(key))parts.push(key);return parts.join('+');}
 function handleNavAction(a){const m={goToDashboard:()=>navWithCheck('dashboard'),goToTasks:()=>navWithCheck('tasks'),goToCalendar:()=>navWithCheck('calendar'),goToTeam:()=>navWithCheck('team'),goToReports:()=>navWithCheck('reports'),goToSettings:()=>navWithCheck('settings'),newTask:()=>openAddTask(),syncDrive:()=>syncDrive(),toggleTheme:()=>toggleTheme(),focusNav:()=>document.getElementById('main-nav')?.querySelector('button')?.focus(),focusMain:()=>document.getElementById('main-content')?.focus(),showShortcuts:()=>showShortcutsModal(),dailyBriefing:()=>dailyBriefing(),exportCSV:()=>exportCSV(),globalSearch:()=>toggleGlobalSearch(),quickCapture:()=>openQuickCapture(),openFeedback:()=>openFeedbackModal()};if(m[a])m[a]();}
 
@@ -554,6 +554,19 @@ function removeDependency(id){currentTaskDependencies=currentTaskDependencies.fi
 
 function saveTask(){const name=document.getElementById('t-name').value.trim(),due=getResolvedDate('t-due');let ok=true;if(!name){document.getElementById('t-name-err').classList.remove('hidden');ok=false;}else document.getElementById('t-name-err').classList.add('hidden');if(!due){document.getElementById('t-due-err').classList.remove('hidden');ok=false;}else document.getElementById('t-due-err').classList.add('hidden');if(!ok){announce('Please fix the form errors.');return;}const pv=document.getElementById('t-project').value;const taskData={name,desc:document.getElementById('t-desc').value.trim(),assignee:document.getElementById('t-assignee').value,priority:document.getElementById('t-priority').value,status:document.getElementById('t-status').value,due,progress:parseInt(document.getElementById('t-prog').value),projectId:pv?parseInt(pv):null,recur:document.getElementById('t-recur').value,colorLabel:document.getElementById('t-color').value,comments:currentTaskComments,attachments:currentTaskAttachments,dependencies:currentTaskDependencies,timeLog:currentTaskTimeLog};if(editingTaskId){const i=tasks.findIndex(t=>t.id===editingTaskId);tasks[i]={...tasks[i],...taskData};logActivity(`${taskData.assignee} updated "${taskData.name}"`,'✏️','update');}else{tasks.push({id:nextTaskId++,...taskData});logActivity(`${taskData.assignee} created "${taskData.name}"`,'✅','create');}if(taskData.status==='done'&&taskData.recur&&taskData.recur!=='none'){const nd=new Date(taskData.due+'T00:00');if(taskData.recur==='daily')nd.setDate(nd.getDate()+1);else if(taskData.recur==='weekly')nd.setDate(nd.getDate()+7);else nd.setMonth(nd.getMonth()+1);tasks.push({id:nextTaskId++,...taskData,status:'todo',progress:0,due:nd.toISOString().split('T')[0],comments:[],timeLog:[]});announce(`Recurring task scheduled for ${fmtDate(nd.toISOString().split('T')[0])}.`);}closeModal('task-modal');if(currentView!=='settings')nav(currentView,document.querySelector(`[data-view=${currentView}]`));announce('Task saved.');toast('Task saved.','success');if(settings.autoSync&&settings.googleConnected&&settings.driveFolderId)syncDrive();}
 
+function wrapUpTask(){
+  if(timerTaskId!==editingTaskId)return;
+  stopTimer(true,true);
+  const t=tasks.find(t=>t.id===editingTaskId);
+  if(t)currentTaskTimeLog=[...t.timeLog];
+  const hrs=t?.timeLog?.at(-1)?.hours||0;
+  document.getElementById('t-status').value='done';
+  document.getElementById('t-prog').value=100;
+  document.getElementById('t-prog-val').textContent='100';
+  document.getElementById('t-prog').setAttribute('aria-valuenow',100);
+  saveTask();
+  setTimeout(()=>announce(hrs>0?`Task done. ${hrs.toFixed(2)} hours logged.`:'Task done and saved.'),50);
+}
 function openAddMember(){openModalEl('member-modal');}
 function saveMember(){const name=document.getElementById('m-name').value.trim(),email=document.getElementById('m-email').value.trim(),role=document.getElementById('m-role').value.trim();if(!name||!email||!role){announce('Fill in name, email, and role.');return;}members.push({id:nextMemberId++,name,email,role,dept:document.getElementById('m-dept').value.trim(),photo:document.getElementById('m-photo').value.trim()});logActivity(`Member "${name}" added`,'👤');closeModal('member-modal');nav('team',document.querySelector('[data-view=team]'));announce('Member added.');toast('Member added.','success');}
 
@@ -600,7 +613,7 @@ function openModalEl(id){
   setTimeout(()=>{
     const heading=el.querySelector('.modal-title[tabindex="-1"]');
     (heading||el).focus();
-    if(title)announce(title+' dialog. Use Tab to navigate controls, Escape to close.');
+    if(title)announce(title+' dialog. Tab to navigate, Escape to close.');
   },700);
   el.addEventListener('keydown',trapFocus);
 }
@@ -630,7 +643,7 @@ const SHORTCUT_SR_NOTES={};
 
 function renderSettings(){return`<div class="settings-layout"><nav class="settings-nav" aria-label="Settings categories">${[['general','<span aria-hidden="true">⚙️</span> General'],['appearance','<span aria-hidden="true">🎨</span> Appearance'],['accessibility','<span aria-hidden="true">♿</span> Accessibility'],['drive','<span aria-hidden="true">☁️</span> Google Drive'],['shortcuts','<span aria-hidden="true">⌨️</span> Shortcuts'],['statuses','<span aria-hidden="true">🏷️</span> Statuses'],['notifications','<span aria-hidden="true">🔔</span> Notifications'],['privacy','<span aria-hidden="true">🔒</span> Privacy &amp; Data'],['about','<span aria-hidden="true">ℹ️</span> About']].map(([k,l])=>`<button class="settings-nav-btn${activeSettingsTab===k?' active':''}${settingsHasChanges&&activeSettingsTab===k?' has-changes':''}" onclick="switchSettingsTab('${k}')" ${activeSettingsTab===k?'aria-current="page"':''}>${l}</button>`).join('')}</nav><div class="settings-panel" id="settings-panel"><div class="settings-panel-body" id="settings-panel-body">${renderSettingsTab(activeSettingsTab)}</div><div class="settings-save-bar" id="settings-save-bar" role="region" aria-live="polite" aria-label="Settings save controls"><div style="display:flex;justify-content:space-between;align-items:center;width:100%"><div class="settings-unsaved-label" id="settings-save-label">${settingsHasChanges?'<span aria-hidden="true">⚠️</span> Unsaved changes — press Save Settings to apply.':'No unsaved changes.'}</div><div style="display:flex;gap:10px;align-items:center"><button class="btn btn-secondary settings-change-btn" onclick="cancelSettings()" aria-label="Cancel and revert changes" ${settingsHasChanges?'':'disabled'}>Cancel</button><button class="btn btn-primary settings-change-btn" onclick="saveSettings()" aria-label="Save settings" ${settingsHasChanges?'':'disabled'}>Save Settings</button><button class="btn btn-secondary" onclick="navWithCheck('dashboard')" aria-label="Close settings and return to dashboard">Close Settings</button></div></div></div></div></div>`;}
 
-function switchSettingsTab(tab){if(settingsHasChanges&&tab!==activeSettingsTab){pendingNavTarget={settingsTab:tab};openModalEl('unsaved-modal');return;}activeSettingsTab=tab;settingsSnapshot=JSON.parse(JSON.stringify(settings));document.querySelectorAll('.settings-nav-btn').forEach(b=>{const a=b.getAttribute('onclick')?.includes(`'${tab}'`);b.classList.toggle('active',a);if(a){b.setAttribute('aria-current','page');}else{b.removeAttribute('aria-current');}});const body=document.getElementById('settings-panel-body');if(body)body.innerHTML=renderSettingsTab(tab);updateSaveBar();announce(tab+' settings loaded. Make changes, then press Save Settings at the bottom.');}
+function switchSettingsTab(tab){if(settingsHasChanges&&tab!==activeSettingsTab){pendingNavTarget={settingsTab:tab};openModalEl('unsaved-modal');return;}activeSettingsTab=tab;settingsSnapshot=JSON.parse(JSON.stringify(settings));document.querySelectorAll('.settings-nav-btn').forEach(b=>{const a=b.getAttribute('onclick')?.includes(`'${tab}'`);b.classList.toggle('active',a);if(a){b.setAttribute('aria-current','page');}else{b.removeAttribute('aria-current');}});const body=document.getElementById('settings-panel-body');if(body)body.innerHTML=renderSettingsTab(tab);updateSaveBar();announce(tab+' settings.');}
 function showSettingsTab(tab){switchSettingsTab(tab);}
 function updateSaveBar(){const bar=document.getElementById('settings-save-bar');if(!bar)return;const lbl=document.getElementById('settings-save-label');if(lbl)lbl.innerHTML=settingsHasChanges?'<span aria-hidden="true">⚠️</span> Unsaved changes — press Save Settings to apply.':'No unsaved changes.';bar.querySelectorAll('.settings-change-btn').forEach(b=>b.disabled=!settingsHasChanges);document.querySelectorAll('.settings-nav-btn').forEach(b=>{const a=b.getAttribute('onclick')?.includes(`'${activeSettingsTab}'`);b.classList.toggle('has-changes',a&&settingsHasChanges);});}
 function setPending(key,value){pendingSettings[key]=value;settings[key]=value;settingsHasChanges=true;applySettings(settings);updateSaveBar();}
@@ -778,7 +791,9 @@ function startTimerFromTask() {
   // Update start button in dialog if open
   const startBtn = document.getElementById('timer-start-btn');
   if (startBtn) { startBtn.textContent = '⏱ Running…'; startBtn.disabled = true; }
-  announce(`Timer started for "${task.name}". NVDA will not read the time automatically to avoid interruptions. Tab to the timer bar at the top of the page to check elapsed time.`);
+  const wrapBtn = document.getElementById('task-wrapup-btn');
+  if (wrapBtn) wrapBtn.hidden = false;
+  announce(`Timer started for "${task.name}". Tab to the timer bar to check elapsed time.`);
   toast(`Timer started for "${task.name}".`, 'success');
 }
 
@@ -806,7 +821,7 @@ function pauseResumeTimer() {
   }
 }
 
-function stopTimer(log) {
+function stopTimer(log, silent=false) {
   clearInterval(timerInterval);
   const total = timerElapsed + (timerStart ? Date.now() - timerStart : 0);
   const rounded = roundTo15Min(total);
@@ -821,10 +836,9 @@ function stopTimer(log) {
         date: new Date().toISOString(),
       });
       logActivity(`Logged ${rounded.toFixed(2)}h on "${task.name}" via timer`, '⏱');
-      announce(`Timer stopped. ${rounded.toFixed(2)} hours logged to "${task.name}". That is ${fmtElapsed(total)} elapsed, rounded up to the nearest 15 minutes.`);
-      toast(`${rounded.toFixed(2)}h logged to "${task.name}".`, 'success');
+      if(!silent){announce(`Timer stopped. ${rounded.toFixed(2)}h logged to "${task.name}".`);toast(`${rounded.toFixed(2)}h logged to "${task.name}".`,'success');}
     }
-  } else if (!log) {
+  } else if (!log && !silent) {
     announce('Timer discarded. No time was logged.');
     toast('Timer discarded.');
   }
@@ -843,7 +857,8 @@ function stopTimer(log) {
   const startBtn = document.getElementById('timer-start-btn');
   if (startBtn) { startBtn.textContent = '▶ Start Timer'; startBtn.disabled = false; }
   // Refresh current view to show updated time log
-  if (currentView !== 'settings') nav(currentView, document.querySelector(`[data-view=${currentView}]`));
+  if (!silent && currentView !== 'settings') nav(currentView, document.querySelector(`[data-view=${currentView}]`));
+  return rounded;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1184,6 +1199,7 @@ function openAddTask(){
   const _pu=settings.focusModeUser||'';document.getElementById('comment-author').value=_pu;document.getElementById('tl-person').value=_pu;
   populateStatusSelect();populateProjectSelect(null);populateAssigneeSelect(members[0]?.name||'');
   ['section-time','section-comments','section-attachments','section-dependencies'].forEach(id=>{const el=document.getElementById(id);if(el)el.open=false;});
+  const _wb=document.getElementById('task-wrapup-btn');if(_wb)_wb.hidden=true;
   openModalEl('task-modal');
   setTimeout(()=>{const asgn=document.getElementById('t-assignee');if(asgn)asgn.setAttribute('onchange','checkWorkload(this)');},60);
 }
@@ -1209,6 +1225,7 @@ function openEditTask(id){
   document.getElementById('t-status').value=t.status||'todo';
   const _eu=settings.focusModeUser||'';document.getElementById('comment-author').value=_eu;document.getElementById('tl-person').value=_eu;
   ['section-time','section-comments','section-attachments','section-dependencies'].forEach(id=>{const el=document.getElementById(id);if(el)el.open=false;});
+  const _wb2=document.getElementById('task-wrapup-btn');if(_wb2)_wb2.hidden=timerTaskId!==id;
   openModalEl('task-modal');
   setTimeout(()=>{const asgn=document.getElementById('t-assignee');if(asgn)asgn.setAttribute('onchange','checkWorkload(this)');},60);
 }

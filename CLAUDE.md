@@ -137,6 +137,7 @@ print(f"\nVERDICT: {'PASS - safe to build' if all_ok else 'FAIL - fix before bui
 
 | Version | Key changes |
 |---------|-------------|
+| v10.1.0 | Usability: reduced announcement noise (shorter modal/timer/settings announces), ? shortcut + Shortcuts button in topbar, Wrap Up button in task modal (stops timer, marks done, saves in one action) |
 | v9.8.0  | Streamlined nav (More toggle), contextual action slot, Actions overflow menu, redesigned dashboard, collapsible task modal sections, ARIA toolbar preset bar, agingThresholdDays persistence fix, attachment javascript: URI blocked |
 | v9.7.1  | Electron security hardening (removed sandbox:false), JAWS aria-busy race fix, force-renderer-accessibility restored |
 | v9.6.0  | In-app feedback to GitHub Issues, settings combobox announcement fix, JAWS dialog heading focus, JAWS element-list inert+aria-hidden, accessibility tree enabled before JAWS detection |
